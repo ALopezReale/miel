@@ -14,7 +14,7 @@ const FX = {
   size() { const r = Math.min(2, devicePixelRatio || 1); this.c.width = innerWidth * r; this.c.height = innerHeight * r; this.x.setTransform(r, 0, 0, r, 0, 0); },
   go() { if (!this.raf) { this.last = performance.now(); this.raf = requestAnimationFrame((t) => this.tick(t)); } },
   tick(t) {
-    const dt = Math.min(0.034, (t - this.last) / 1000); this.last = t; const x = this.x;
+    const dt = Math.min(0.034, Math.max(0, (t - this.last) / 1000)); this.last = t; const x = this.x;
     x.clearRect(0, 0, innerWidth, innerHeight);
     this.ps = this.ps.filter((p) => (p.t += dt) < p.life);
     for (const p of this.ps) {
@@ -94,7 +94,7 @@ class Jar {
   addOrb(c) { this.orbs.push({ ...this.orb(c, this.orbs.length), y: -0.05, vy: 0.2, fall: 1, s: 1 }); this.wake(); }
   pop() { this.shake = 1; this.lid.off = true; this.lid.v = -this.H * 3.2; this.wake(); }
   tick(t) {
-    const dt = Math.min(0.033, (t - this.lt) / 1000); this.lt = t; this.t += dt; this.raf = 0;
+    const dt = Math.min(0.033, Math.max(0, (t - this.lt) / 1000)); // nunca negativo: el reloj del cuadro puede venir atrasado this.lt = t; this.t += dt; this.raf = 0;
     if (!this.cv.isConnected) return;
     this.lv += (this.to - this.lv) * Math.min(1, dt * 3.2);
     const { h, v, n } = this;
