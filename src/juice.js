@@ -72,7 +72,7 @@ class Jar {
     this.fit(); this.kick(2); this.go();
   }
   orb(c, i) { return { c, i, x: 0.24 + ((i * 0.31) % 0.56), p: rnd(0, 6), dy: rnd(0.02, 0.1), y: null, s: 1 }; }
-  fit() { const r = Math.min(2.5, devicePixelRatio || 1), w = this.cv.clientWidth || 130, h = this.cv.clientHeight || 180; this.w = w; this.H = h; this.cv.width = w * r; this.cv.height = h * r; this.x.setTransform(r, 0, 0, r, 0, 0); }
+  fit() { const r = Math.min(2.5, devicePixelRatio || 1), w = this.cv.clientWidth || 130, h = this.cv.clientHeight || 180; this.w = w; this.H = h; this.r = r; this.cv.width = w * r; this.cv.height = h * r; }
   geo() { const { w, H } = this, p = w * 0.07; return { l: p, r: w - p, t: H * 0.2, b: H - H * 0.035, nl: w * 0.24, nr: w * 0.76, nt: H * 0.115 }; }
   path(x) {
     const g = this.geo(), R = this.w * 0.2;
@@ -102,7 +102,7 @@ class Jar {
     for (let k = 0; k < 3; k++) for (let i = 0; i < n; i++) { if (i) v[i - 1] += (h[i] - h[i - 1]) * 0.09; if (i < n - 1) v[i + 1] += (h[i] - h[i + 1]) * 0.09; }
     this.shake = Math.max(0, this.shake - dt * 1.4); this.glow = Math.max(0, this.glow - dt * 0.8);
     if (this.lid.off) { this.lid.v += this.H * 7 * dt; this.lid.y += this.lid.v * dt; this.lid.a += dt * 9; }
-    this.draw();
+    try { this.draw(); } catch (e) { if (!this.bad) { this.bad = 1; console.error(e); } }
     this.idle += dt;
     if (this.idle < (RM() ? 0.1 : 40)) this.go();
   }
@@ -110,7 +110,9 @@ class Jar {
   draw() {
     const x = this.x, g = this.geo(), { w, H, n, h } = this, ac = Jar.ac || (Jar.ac = cssv('--accent')), ch = Jar.ch || (Jar.ch = cssv('--chord'));
     const light = !this.dk && document.documentElement.dataset.look === 'light';
-    x.clearRect(-60, -60, w + 120, H + 120); x.save();
+    // cada cuadro arranca de cero: si algo interrumpió el anterior, no se corre ni se ensucia el dibujo
+    if (x.reset) x.reset(); else { x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, this.cv.width, this.cv.height); }
+    x.setTransform(this.r, 0, 0, this.r, 0, 0); x.save();
     if (this.shake) x.translate(Math.sin(this.t * 70) * 7 * this.shake, Math.cos(this.t * 61) * 4 * this.shake);
     // vidrio
     this.path(x); x.fillStyle = light ? 'rgba(20,20,22,.05)' : 'rgba(255,255,255,.055)'; x.fill();

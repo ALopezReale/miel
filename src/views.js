@@ -2,7 +2,7 @@
 const TABS = [['hoy', 'home', 'Hoy'], ['plan', 'list', 'Plan'], ['logros', 'trophy', 'Logros'], ['amigos', 'users', 'Amigos']];
 const topBar = (t, back) => {
   const st = streak();
-  return `<header class="top">${back ? `<button class="ibtn" data-a="${back}" aria-label="Volver">${ic('back')}</button>` : `<button class="brand" data-a="go" data-v="hoy" aria-label="Inicio">${LOGO}</button>`}<h1 class="ttl">${esc(t)}</h1>${S.plans.length && ui.v !== 'nuevo' ? `<button class="spill ${st ? '' : 'off'}" data-a="go" data-v="logros" aria-label="Racha de ${st} días"><span>🔥</span>${st}</button>` : ''}${ui.v !== 'ajustes' ? `<button class="ibtn" data-a="go" data-v="ajustes" aria-label="Ajustes">${ic('gear')}</button>` : ''}</header>`;
+  return `<header class="top">${back ? `<button class="ibtn" data-a="${back}" aria-label="Volver">${ic('back')}</button>` : `<button class="brand" data-a="go" data-v="hoy" aria-label="Inicio">${LOGO}</button>`}<h1 class="ttl">${esc(t)}</h1>${S.plans.length && ui.v !== 'nuevo' ? `<button class="spill ${st ? '' : 'off'}" data-a="go" data-v="logros" aria-label="Racha: ${plural(st, 'día')}"><span>🔥</span>${st}</button>` : ''}${ui.v !== 'ajustes' ? `<button class="ibtn" data-a="go" data-v="ajustes" aria-label="Ajustes">${ic('gear')}</button>` : ''}</header>`;
 };
 const tabBar = () => `<nav class="tabs">${TABS.map(([v, i, n]) => `<a href="#" role="button" data-a="go" data-v="${v}" class="${ui.v === v ? 'on' : ''}" ${ui.v === v ? 'aria-current="page"' : ''}>${ic(i)}${n}</a>`).join('')}</nav>`;
 
