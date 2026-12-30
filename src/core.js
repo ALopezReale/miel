@@ -1,5 +1,5 @@
 // ---------- Estado ----------
-const VERSION = '1.1.1', KEY = 'miel_state', DRAFT = 'miel_draft', SITE = 'https://alopezreale.github.io/miel/';
+const VERSION = '1.1.2', KEY = 'miel_state', DRAFT = 'miel_draft', SITE = 'https://alopezreale.github.io/miel/';
 const ENV = /claude|anthropic/.test(location.hostname) || self.claude ? 'claude' : location.protocol === 'https:' ? 'web' : 'local';
 const app = document.getElementById('app');
 let S = null;

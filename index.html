@@ -1647,13 +1647,13 @@ function floatText(x, y, txt) {
 class Jar {
   constructor(cv, { level = 0, orbs = [], big = false, cap = 7 } = {}) {
     this.cap = cap;
-    this.cv = cv; this.x = cv.getContext('2d'); this.big = big; this.lv = level; this.to = level; this.n = 34;
+    this.cv = cv; this.out = cv.getContext('2d'); this.buf = document.createElement('canvas'); this.x = this.buf.getContext('2d'); this.big = big; this.lv = level; this.to = level; this.n = 34;
     this.h = new Float32Array(this.n); this.v = new Float32Array(this.n);
     this.orbs = orbs.map((c, i) => this.orb(c, i)); this.drops = []; this.bub = []; this.shake = 0; this.lid = { y: 0, v: 0, a: 0, off: false }; this.t = 0; this.glow = 0; this.idle = 0;
     this.fit(); this.kick(2); this.go();
   }
   orb(c, i) { return { c, i, x: 0.24 + ((i * 0.31) % 0.56), p: rnd(0, 6), dy: rnd(0.02, 0.1), y: null, s: 1 }; }
-  fit() { const r = Math.min(2.5, devicePixelRatio || 1), w = this.cv.clientWidth || 130, h = this.cv.clientHeight || 180; this.w = w; this.H = h; this.r = r; this.cv.width = w * r; this.cv.height = h * r; }
+  fit() { const r = Math.min(2.5, devicePixelRatio || 1), w = this.cv.clientWidth || 130, h = this.cv.clientHeight || 180; this.w = w; this.H = h; this.r = r; this.cv.width = this.buf.width = w * r; this.cv.height = this.buf.height = h * r; }
   geo() { const { w, H } = this, p = w * 0.07; return { l: p, r: w - p, t: H * 0.2, b: H - H * 0.035, nl: w * 0.24, nr: w * 0.76, nt: H * 0.115 }; }
   path(x) {
     const g = this.geo(), R = this.w * 0.2;
@@ -1688,7 +1688,9 @@ class Jar {
     if (this.idle < (RM() ? 0.1 : 40)) this.go();
   }
   surf(g) { return g.b - (g.b - g.t - this.H * 0.02) * Math.min(1, Math.max(0, this.lv)); }
-  draw() {
+  // cada cuadro se arma aparte y se muestra ya terminado, de una sola vez
+  draw() { this.paint(); const o = this.out; o.setTransform(1, 0, 0, 1, 0, 0); o.globalCompositeOperation = 'copy'; o.drawImage(this.buf, 0, 0); }
+  paint() {
     const x = this.x, g = this.geo(), { w, H, n, h } = this, ac = Jar.ac || (Jar.ac = cssv('--accent')), ch = Jar.ch || (Jar.ch = cssv('--chord'));
     const light = !this.dk && document.documentElement.dataset.look === 'light';
     // cada cuadro arranca de cero: si algo interrumpió el anterior, no se corre ni se ensucia el dibujo
@@ -1765,7 +1767,7 @@ const SFX = {
 const buzz = (p) => { if (S.prefs.vibrate && navigator.vibrate) try { navigator.vibrate(p); } catch (e) {} };
 
 // ---------- Estado ----------
-const VERSION = '1.1.1', KEY = 'miel_state', DRAFT = 'miel_draft', SITE = 'https://alopezreale.github.io/miel/';
+const VERSION = '1.1.2', KEY = 'miel_state', DRAFT = 'miel_draft', SITE = 'https://alopezreale.github.io/miel/';
 const ENV = /claude|anthropic/.test(location.hostname) || self.claude ? 'claude' : location.protocol === 'https:' ? 'web' : 'local';
 const app = document.getElementById('app');
 let S = null;
