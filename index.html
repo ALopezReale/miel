@@ -667,7 +667,7 @@ const TEMPLATES = [
   { id: 'corrido', e: '➡️', n: 'De Génesis a Apocalipsis', d: 'De corrido, en orden, en 1 año', c: { scope: 'todo', dur: { k: 'dias', n: 365 } } },
   { id: 'crono', e: '⏳', n: 'Cronológico simple', d: 'Una sola lectura por día, capítulo por capítulo, en el orden de los hechos', c: { scope: 'todo', order: 'crono', dur: { k: 'dias', n: 365 } } },
   { id: 'cuatro', e: '🍀', n: 'Cuatro lecturas por día', d: 'Al estilo M’Cheyne: una vez el Antiguo, dos veces el Nuevo y los Salmos, en 1 año', c: { scope: 'todo', daily: { NT: 1, SAL: 1 }, times: { NT: 2, SAL: 2 }, lanes: 1, dur: { k: 'dias', n: 365 } } },
-  { id: 'nthabil', e: '💼', n: 'Nuevo Testamento, lunes a viernes', d: '5 minutos por día en 1 año, con el fin de semana libre', c: { scope: 'nt', days: [1, 2, 3, 4, 5], dur: { k: 'dias', n: 365 } } },
+  { id: 'nthabil', e: '💼', n: 'Nuevo Testamento, lunes a viernes', d: 'Unos 3 minutos por día durante 1 año, con el fin de semana libre', c: { scope: 'nt', days: [1, 2, 3, 4, 5], dur: { k: 'dias', n: 365 } } },
   { id: 'nt90', e: '⚡', n: 'Nuevo Testamento en 90 días', d: 'Unos 10 minutos por día', c: { scope: 'nt', dur: { k: 'dias', n: 90 } } },
   { id: 'b90', e: '🏃', n: 'La Biblia en 90 días', d: 'Intensivo: cerca de 40 minutos por día', c: { scope: 'todo', dur: { k: 'dias', n: 90 } } },
   { id: 'evan', e: '✝️', n: 'Los 4 Evangelios en 40 días', d: 'La vida de Jesús de principio a fin', c: { scope: 'partes', books: rng(39, 42), dur: { k: 'dias', n: 40 } } },
