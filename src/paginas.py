@@ -5,7 +5,7 @@ R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); SITE='https://alo
 E=lambda s: html.escape(str(s),quote=True)
 def page(kind,i,d):
     url=f'{SITE}{kind}/{i}/'; img=url+'og.jpg'; eda=kind=='e'
-    read=''.join(f'<a class="r" href="{E(u)}" target="_blank" rel="noopener"><small>{E(k)}</small>{E(t)}</a>' for k,t,u in d.get('read',[]))
+    read=''.join(f'<div class="r"><small>{E(k)}</small>{E(t)}</div>' for k,t,*_ in d.get('read',[]))
     return f'''<!doctype html>
 <html lang="es-AR">
 <head>

@@ -84,7 +84,7 @@ const ALLB = rng(0, 65), ATB = rng(0, 38), NTB = rng(39, 65);
 const TEMPLATES = [
   { id: 'eda', e: '🍯', n: 'Cronológico, con Salmos y Sapienciales todos los días', d: 'Cada día, tres lecturas: la historia bíblica en el orden en que ocurrió, un salmo para orar y un consejo de los libros de sabiduría', by: 'Ernesto David Alberti', c: { scope: 'todo', mode: 'fijo', dated: 0, dur: { k: 'dias', n: 365 } } },
   { id: 'anio', e: '📖', n: 'La Biblia en 1 año', d: 'Antiguo y Nuevo Testamento juntos, todos los días', c: { scope: 'todo', daily: { NT: 1 }, dur: { k: 'dias', n: 365 } } },
-  { id: 'genero', e: '🎨', n: 'Un género por día', d: '52 semanas: Ley, Historia, Salmos, Poesía, Profecía, Evangelios y Cartas. Vos elegís qué día va cada uno', c: { scope: 'todo', mode: 'genero', dur: { k: 'dias', n: 364 } } },
+  { id: 'genero', e: '🎨', n: 'Un género por vez', d: 'Ley, Historia, Salmos, Poesía, Profecía, Evangelios y Cartas, uno atrás del otro. Leas los días que leas, siempre toca el que sigue', c: { scope: 'todo', mode: 'genero', dur: { k: 'dias', n: 364 } } },
   { id: 'nt2', e: '✨', n: 'Biblia entera + 2 veces el NT', d: 'En 1 año, con algo del Nuevo Testamento cada día', c: { scope: 'todo', daily: { NT: 1 }, times: { NT: 2 }, dur: { k: 'dias', n: 365 } } },
   { id: 'corrido', e: '➡️', n: 'De Génesis a Apocalipsis', d: 'De corrido, en orden, en 1 año', c: { scope: 'todo', dur: { k: 'dias', n: 365 } } },
   { id: 'crono', e: '⏳', n: 'Cronológico simple', d: 'Una sola lectura por día, capítulo por capítulo, en el orden de los hechos', c: { scope: 'todo', order: 'crono', dur: { k: 'dias', n: 365 } } },
@@ -97,6 +97,14 @@ const TEMPLATES = [
   { id: 'sal', e: '🎵', n: 'Un salmo por día', d: 'Los 150 Salmos en 5 meses', c: { scope: 'partes', books: [18], by: 'cap', dur: { k: 'dias', n: 150 } } },
   { id: 'prov', e: '💡', n: 'Proverbios en 31 días', d: 'Un capítulo de sabiduría por día', c: { scope: 'partes', books: [19], by: 'cap', dur: { k: 'dias', n: 31 } } },
   { id: 'horner', e: '🔟', n: 'Diez capítulos, diez listas', d: 'Sistema de Grant Horner: un capítulo de cada lista por día', c: { scope: 'todo', mode: 'listas', dur: { k: 'dias', n: 250 } } },
+];
+
+// ---------- Objetivos (guía inicial) ----------
+const GOALS = [
+  { id: 'biblia', e: '📖', n: 'Leer toda la Biblia', d: 'De punta a punta, sin apuro', t: ['eda', 'anio'] },
+  { id: 'habito', e: '🌱', n: 'Leer la Biblia todos los días', d: 'Que sea un hábito, aunque sea un ratito', t: ['juan', 'nthabil', 'sal'] },
+  { id: 'jesus', e: '✝️', n: 'Conocer más a Jesús', d: 'Empezando por los Evangelios', t: ['evan', 'juan'] },
+  { id: 'volver', e: '🏠', n: 'Volver a leer la Biblia', d: 'Dejé hace un tiempo y quiero retomar', t: ['juan', 'nt90'] },
 ];
 
 // ---------- Niveles, colores y logros ----------
@@ -209,8 +217,8 @@ const VERSES = [
 
 // ---------- Mensajes para WhatsApp ----------
 const MSG = [
-  { id: 'dia', n: 'Terminé el día', t: '¡Hoy completé mi día {dia} del plan de lectura! 🙌\n📖 Leí {lectura}\nYa voy por el {pct_plan} del plan y el {pct_biblia} de la Biblia. 🔥 Racha: {racha}\n\n🍯 Mi progreso: {progreso}\n👉 Leelo conmigo: {link}' },
-  { id: 'cuentas', n: 'Rendir cuentas', t: 'Hola {amigo}, te rindo cuentas 😊 Hoy leí {lectura} (día {dia}). Voy por el {pct_plan} del plan. ¿Y vos, cómo venís?\n🍯 {progreso}\n👉 {link}' },
+  { id: 'dia', n: 'Terminé el día', t: '¡Hoy completé mi día {dia} del plan de lectura! 🙌\n📖 Leí {lectura}\nYa voy por el {pct_plan} del plan y el {pct_biblia} de la Biblia. 🔥 Racha: {racha}\n\n🍯 Mi progreso: {progreso}' },
+  { id: 'cuentas', n: 'Rendir cuentas', t: 'Hola {amigo}, te rindo cuentas 😊 Hoy leí {lectura} (día {dia}). Voy por el {pct_plan} del plan. ¿Y vos, cómo venís?\n🍯 {progreso}' },
   { id: 'corto', n: 'Cortito', t: 'Día {dia} ✅ {lectura}. {pct_biblia} de la Biblia leída.\n{progreso}' },
   { id: 'animo', n: 'Pedir ánimo', t: 'Hola {amigo}, vengo medio atrasado con mi plan de lectura (día {dia}). ¿Me preguntás mañana si leí? Me ayuda un montón 🙏' },
 ];

@@ -507,6 +507,22 @@ body { overflow-x: clip; }
 .welcome .logo { width: 72px; height: 72px; }
 .welcome h1 { margin: 10px 0 4px; font-size: 29px; letter-spacing: -0.025em; line-height: 1.12; }
 .welcome p { margin: 0 auto; color: var(--muted); max-width: 400px; }
+.goal { display: flex; align-items: baseline; gap: 6px; max-width: 100%; margin: -6px 0 10px; padding: 6px 2px; min-height: 36px; border: 0; background: none; color: var(--muted); font-size: 14px; font-weight: 600; text-align: left; }
+.goal span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.news { position: relative; margin-bottom: 12px; border-color: var(--chord-line); }
+.news b { display: block; padding-right: 40px; }
+.news p { margin: 2px 0 10px; font-size: 14px; color: var(--muted); }
+.news .ibtn { position: absolute; top: 8px; right: 8px; }
+.sqi { display: flex; align-items: center; gap: 2px; min-height: 52px; padding: 0 6px 0 12px; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--g); border-radius: 12px; }
+.sqi i { font-style: normal; width: 20px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; flex: none; }
+.sqi b { flex: 1; min-width: 0; font-size: 15px; line-height: 1.2; }
+.sqi.off { opacity: 0.45; }
+.sqi .ibtn:disabled { opacity: 0.25; }
+.sheet .sqi { background: var(--bg); }
+.auto { padding: 12px; }
+.auto p { margin: 8px 0 0; font-size: 14px; color: var(--muted); }
+.auto p button { border: 0; background: none; padding: 10px 6px; font-weight: 700; color: var(--chord); font-size: 14px; }
+.wbar .btn[hidden] { display: none; }
 .note { font-size: 13px; color: var(--muted); margin: 8px 2px 0; }
 input[type='range'] { padding: 0; border: 0; background: none; accent-color: var(--accent); min-height: 44px; }
 #print { display: none; }

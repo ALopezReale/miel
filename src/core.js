@@ -1,5 +1,5 @@
 // ---------- Estado ----------
-const VERSION = '1.1.4', KEY = 'miel_state', DRAFT = 'miel_draft', SITE = 'https://alopezreale.github.io/miel/';
+const VERSION = '1.2.0', KEY = 'miel_state', DRAFT = 'miel_draft', TOUR = 'miel_tour', SITE = 'https://alopezreale.github.io/miel/';
 const ENV = /claude|anthropic/.test(location.hostname) || self.claude ? 'claude' : location.protocol === 'https:' ? 'web' : 'local';
 const app = document.getElementById('app');
 let S = null;
@@ -7,8 +7,8 @@ const ui = { v: 'hoy', w: null, ptab: 'lista', cal: null, ver: null, msg: 'dia',
 const today = () => self.__hoy || toYmd(new Date());
 const blank = () => ({
   v: 1, id: uid(), created: today(), upd: 0, name: '',
-  prefs: { ver: 149, theme: 'dark', accent: 'naranja', sound: true, vibrate: true, motion: true, quotes: true, wpm: 200, hour: '07:00', cc: 'AR' },
-  plans: [], cur: null, act: {}, cv: {}, books: {}, xp: 0, jar: { n: 0, o: [], full: 0, shelf: [] }, shields: 0, sh: {}, rest: {}, seen: null, best: 0, ach: {}, friends: [], sent: 0, msgs: {}, gap: 0, bk: 0,
+  prefs: { ver: 149, theme: 'dark', accent: 'naranja', sound: true, vibrate: true, motion: true, quotes: true, wpm: 200, hour: '07:00', cc: 'AR', grp: '', auto: false },
+  plans: [], cur: null, act: {}, cv: {}, books: {}, xp: 0, jar: { n: 0, o: [], full: 0, shelf: [] }, shields: 0, sh: {}, rest: {}, seen: null, best: 0, ach: {}, friends: [], tr: null, goal: '', sent: 0, msgs: {}, gap: 0, bk: 0,
 });
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
@@ -17,11 +17,11 @@ const hydrate = (o) => { const b = blank(); if (!o.cv && Array.isArray(o.plans))
 const DB = {
   p: null,
   open() { return this.p || (this.p = new Promise((ok, no) => { try { const r = indexedDB.open('miel', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); r.onblocked = () => no(new Error('bloqueada')); } catch (e) { no(e); } })); },
-  async get() { try { const d = await Promise.race([this.open(), new Promise((_, no) => setTimeout(() => no(new Error('tarda')), 1200))]); return await new Promise((ok, no) => { const q = d.transaction('kv').objectStore('kv').get(KEY); q.onsuccess = () => ok(q.result || null); q.onerror = () => no(q.error); }); } catch (e) { return null; } },
+  async get(ms = 1200, key = KEY) { try { const d = await Promise.race([this.open(), new Promise((_, no) => setTimeout(() => no(new Error('tarda')), ms))]); return await new Promise((ok, no) => { const q = d.transaction('kv').objectStore('kv').get(key); q.onsuccess = () => ok(q.result || null); q.onerror = () => no(q.error); }); } catch (e) { return null; } },
   async set(v) { try { const d = await this.open(); await new Promise((ok, no) => { const t = d.transaction('kv', 'readwrite'); if (v) t.objectStore('kv').put(v, KEY); else t.objectStore('kv').delete(KEY); t.oncomplete = ok; t.onerror = () => no(t.error); }); return true; } catch (e) { return false; } },
 };
 let warned = false, idbT = 0, swT = 0, quiet = 0;
-const isEmpty = (s) => !s.plans.length && !s.xp && !s.name && !s.friends.length && !Object.keys(s.act).length;
+const isEmpty = (s) => !s.plans.length && !s.xp && !s.name && !s.goal && !s.friends.length && !Object.keys(s.act).length;
 function save(force) {
   if (quiet || (!force && isEmpty(S))) return; // nunca pisar un progreso con un estado vacío
   S.upd = Date.now(); const txt = JSON.stringify(S), ok = store.set(KEY, txt);
@@ -285,16 +285,25 @@ function progUrl(p, i, st) {
 }
 function msgVars(p, friend) {
   const st = planStats(p, today()); let i = lastDay(p); if (i < 0) i = Math.max(0, currentIdx(p, today())); const d = p.days[i] || p.days[0];
-  return { amigo: friend ? friend.n.split(' ')[0] : '', dia: String(i + 1), lectura: dayLabel(d), pct_plan: pct(st.pct), pct_biblia: pct(biblePct()), racha: plural(streak(), 'día'), plan: p.name, link: yvUrl(d.u[0], S.prefs.ver), progreso: progUrl(p, i, st), app: SITE, nombre: S.name || '' };
+  return { amigo: friend ? friend.n.split(' ')[0] : '', dia: String(i + 1), lectura: dayLabel(d), pct_plan: pct(st.pct), pct_biblia: pct(biblePct()), racha: plural(streak(), 'día'), plan: p.name, objetivo: S.goal || '', progreso: progUrl(p, i, st), app: SITE, nombre: S.name || '' };
 }
-const tplText = (id) => S.msgs[id] || MSG.find((m) => m.id === id).t;
+// Al compartir nunca va el link a la app de la Biblia: si alguien lo tenía en su mensaje propio, se saca al vuelo
+const noYv = (t) => t.split('\n').filter((l) => { if (!l.includes('{link}')) return true; const r = l.replace(/\{link\}/g, ''); return r.includes('{') || r.replace(/[^\p{L}\d]/gu, '').length > 22; }).join('\n').replace(/[ \t]*\{link\}/g, '').replace(/\n+$/, '');
+const tplText = (id) => noYv(S.msgs[id] || MSG.find((m) => m.id === id).t);
 const fill = (t, v) => t.replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m)).replace(/Hola ,/g, 'Hola,').replace(/[ \t]+\n/g, '\n').trim();
 function message(p, id, fr) {
   const i = lastDay(p);
-  if (i < 0 && !S.msgs[id]) return fill(`Hola {amigo}, arranco un plan de lectura de la Biblia: {plan}. ¿Me ayudás a ser constante? 🙌\n{link}`, msgVars(p, fr));
+  if (i < 0 && !S.msgs[id]) return fill(`Hola {amigo}, arranco un plan de lectura de la Biblia: {plan}. ${S.goal ? ' Mi objetivo: {objetivo}.' : ''} ¿Me ayudás a ser constante? 🙌`, msgVars(p, fr));
   let t = tplText(id); if (i >= 0 && p.days[i].f !== dayNo(today())) t = t.replace(/Hoy (leí|completé)/g, (m, v) => cap(v)); // si no leyó hoy, no dice "hoy"
   return fill(t, msgVars(p, fr));
 }
+
+// ---------- Turnos de amigos ----------
+// Uno por día y en orden: el primero al que le avisás hoy cuenta como el de hoy; mañana le toca al siguiente.
+function lastTurn() { if (S.tr) return S.tr; const f = S.friends.reduce((a, x) => (x.last && (!a || x.last > a.last) ? x : a), null); return f ? { id: f.id, i: S.friends.indexOf(f), d: f.last } : null; }
+function nextFriend() { const n = S.friends.length, t = lastTurn(); if (!n) return null; if (!t) return S.friends[0]; const i = S.friends.findIndex((f) => f.id === t.id); return S.friends[(i >= 0 ? i + 1 : t.i || 0) % n]; }
+const toldToday = () => { const t = lastTurn(); return !!t && t.d === today(); };
+function told(f) { const t = today(); if (!toldToday()) S.tr = { id: f.id, i: S.friends.indexOf(f), d: t }; f.last = t; }
 
 // ---------- Calendario y recordatorios ----------
 const BYD = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
@@ -302,14 +311,14 @@ function gcalUrl(p) {
   const t = today(), h = S.prefs.hour.replace(':', '') + '00', wd = p.wd || p.cfg.days; let s = p.dated && p.days[0].d > t ? p.days[0].d : t; while (!wd.includes(dow(s))) s = addDays(s, 1);
   const e = new Date(`${s}T${S.prefs.hour}:00`); e.setMinutes(e.getMinutes() + 15); const f = (y) => y.replace(/-/g, '');
   const until = p.dated ? `;UNTIL=${f(p.days[p.days.length - 1].d)}T235959Z` : '';
-  const q = new URLSearchParams({ action: 'TEMPLATE', text: '📖 Mi lectura de hoy', details: `🍯 ${p.name}${p.cfg.mode === 'fijo' ? ' · ' + EDA.autor : ''}\n\n👉 Tu lectura de hoy, con los links a la Biblia:\n${SITE}\n\nAbrila, leé y marcala para seguir tu racha.${p.cfg.mode === 'fijo' ? `\n\nCanal del plan: ${EDA.canal}` : ''}`, location: SITE, dates: `${f(s)}T${h}/${f(toYmd(e))}T${p2(e.getHours())}${p2(e.getMinutes())}00`, recur: `RRULE:FREQ=WEEKLY;BYDAY=${wd.map((d) => BYD[d]).join(',')}${until}`, ctz: Intl.DateTimeFormat().resolvedOptions().timeZone });
+  const q = new URLSearchParams({ action: 'TEMPLATE', text: '📖 Mi lectura de hoy', details: `🍯 ${p.name}${p.cfg.mode === 'fijo' ? ' · ' + EDA.autor : ''}\n\n👉 Abrí tu lectura de hoy en Miel:\n${SITE}\n\nLeé y marcala para seguir tu racha.${p.cfg.mode === 'fijo' ? `\n\nCanal del plan: ${EDA.canal}` : ''}`, location: SITE, dates: `${f(s)}T${h}/${f(toYmd(e))}T${p2(e.getHours())}${p2(e.getMinutes())}00`, recur: `RRULE:FREQ=WEEKLY;BYDAY=${wd.map((d) => BYD[d]).join(',')}${until}`, ctz: Intl.DateTimeFormat().resolvedOptions().timeZone });
   return `https://calendar.google.com/calendar/render?${q}`;
 }
 function icsText(p) {
   const f = (y) => y.replace(/-/g, ''), h = S.prefs.hour.replace(':', '') + '00', E = (s) => String(s).replace(/([\\;,])/g, '\\$1').replace(/\n/g, '\\n');
   const fold = (l) => { const o = []; let c = '', n = 0; for (const x of l) { const z = new TextEncoder().encode(x).length; if (n + z > 73) { o.push(c); c = ' '; n = 1; } c += x; n += z; } o.push(c); return o.join('\r\n'); };
   const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Miel//Plan de lectura//ES', 'CALSCALE:GREGORIAN', `X-WR-CALNAME:${E(p.name)}`], st = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
-  p.days.forEach((d, i) => { if (dayClosed(d)) return; L.push('BEGIN:VEVENT', `UID:${p.id}-${i}@miel`, `DTSTAMP:${st}`, `DTSTART:${f(d.d)}T${h}`, `DURATION:PT${Math.max(10, mins(dayW(d)))}M`, `SUMMARY:${E(`📖 Día ${i + 1}: ${dayLabel(d)}`)}`, `DESCRIPTION:${E(d.u.flatMap((u) => (isFix(u) && passages(u).length > 1 ? passages(u) : [{ p: u, n: uName(u) }])).map((x) => `${x.n}: ${yvUrl(x.p, S.prefs.ver)}`).join('\n'))}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${E('Tu lectura de hoy: ' + dayLabel(d))}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT'); });
+  p.days.forEach((d, i) => { if (dayClosed(d)) return; L.push('BEGIN:VEVENT', `UID:${p.id}-${i}@miel`, `DTSTAMP:${st}`, `DTSTART:${f(d.d)}T${h}`, `DURATION:PT${Math.max(10, mins(dayW(d)))}M`, `SUMMARY:${E(`📖 Día ${i + 1}: ${dayLabel(d)}`)}`, `DESCRIPTION:${E((isFix(d.u[0]) ? d.u.map((u) => uName(u)) : labels(d.u)).join('\n') + `\n\n🍯 Marcala en Miel: ${SITE}`)}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${E('Tu lectura de hoy: ' + dayLabel(d))}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT'); });
   L.push('END:VCALENDAR'); return L.map(fold).join('\r\n') + '\r\n';
 }
 const csvText = (p) => '\ufeff' + [['Día', 'Fecha', 'Lectura', 'Minutos', 'Leído'], ...p.days.map((d, i) => [i + 1, p.dated ? d.d : '', dayLabel(d), mins(dayW(d)), dayDone(d) ? 'sí' : ''])].map((r) => r.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(';')).join('\r\n');

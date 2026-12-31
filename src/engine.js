@@ -130,6 +130,16 @@ function splitUnits(units, D, by = 'tiempo', cut = false) {
 }
 
 // ---------- Configuración ----------
+// Géneros en secuencia: cada lectura toca el género que sigue, caiga el día que caiga. c.seq = ['ley','his',…]
+// Los planes creados antes de la 1.2 no tienen c.seq: siguen con su cuadro de días fijos (c.matrix), sin cambios.
+const DEF_SEQ = () => GENRES.map((g) => g.id);
+const seqFor = (c) => { const bs = cfgBooks(c); return GENRES.filter((g) => g.b.some((b) => bs.includes(b))).map((g) => g.id); };
+function evenSeq(ids, n = 12) { // los géneros largos aparecen más seguido, bien intercalados
+  const G = GENRES.filter((g) => ids.includes(g.id)), W = G.reduce((a, g) => a + gW(g), 0);
+  return G.flatMap((g, i) => { const c = Math.max(1, Math.round((n * gW(g)) / W)); return rng(0, c - 1).map((j) => [(j + 0.5) / c, i, g.id]); }).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]);
+}
+// Vuelta de géneros desde una posición, salteando los que no tienen nada para leer: [[género, posición], …]
+const turns = (seq, has, off = 0) => (seq ? seq.map((_, i) => (i + off) % seq.length).map((i) => [seq[i], i]).filter((x) => has(x[0])) : []);
 const defCfg = () => ({ name: '', scope: 'todo', books: ALLB.slice(), mode: 'libre', daily: {}, times: { AT: 1, NT: 1, SAL: 1, PRO: 1 }, order: 'trad', salMode: 'uno', proMode: 'dia', lanes: 0, days: TODOS.slice(), matrix: null, start: null, dur: { k: 'dias', n: 365 }, by: 'tiempo', cut: 0, dated: 1 });
 const DEF_MATRIX = () => ({ ley: [0], his: [1], sal: [2], poe: [3], pro: [4], eva: [5], car: [6] });
 function autoMatrix(days, genres) { // reparte los géneros elegidos en los días elegidos
@@ -185,7 +195,7 @@ function buildTracks(c) {
       if (daily.PRO) bs = bs.filter((b) => b !== 19);
       if (daily.NT) bs = bs.filter((b) => b < 39);
       if (!bs.length) return;
-      add(g.n, rep(sortChaps(bs, c.order), T[g.g]), { days: (m[g.id] || []).slice(), g: g.id });
+      add(g.n, rep(sortChaps(bs, c.order), T[g.g]), { days: c.seq ? null : (m[g.id] || []).slice(), g: g.id });
     });
     if (daily.NT) add('Nuevo Testamento', rep(sortChaps(by.NT, c.order), T.NT));
     extra();
@@ -249,16 +259,18 @@ function buildPlan(c, wpm = 200) {
   const end = horizon(c, tracks, days, wpm);
   const dates = readingDates(c.start, end, days);
   if (!dates.length) return null;
-  const map = new Map(dates.map((d) => [d, []]));
+  const map = new Map(dates.map((d) => [d, []])), sq = c.mode === 'genero' ? turns(c.seq, (g) => tracks.some((t) => t.g === g)) : [], none = [];
+  if (c.mode === 'genero' && c.seq && !sq.length) return null;
   tracks.forEach((t, k) => {
-    const set = new Set(trackDays(t, days)), ds = dates.filter((d) => set.has(dow(d)));
+    const set = new Set(trackDays(t, days)), ds = sq.length && t.g ? dates.filter((d, i) => sq[i % sq.length][0] === t.g) : dates.filter((d) => set.has(dow(d)));
+    if (sq.length && t.g && !ds.length) { none.push(t.n); return; }
     if (t.k === 'rep') splitUnits(unitsOf(t, k), ds.length, c.by, !!c.cut).forEach((us, i) => map.get(ds[i]).push(...us));
     else ds.forEach((d, i) => map.get(d).push(t.k === 'mes' ? mes(t, k, d) : cyc(t, k, i)));
   });
   return {
     tracks: tracks.map((t) => ({ n: t.n, k: t.k, days: t.days, g: t.g })), end,
-    days: dates.map((d) => ({ d, u: map.get(d) })).filter((x) => x.u.length),
-    missing: tracks.filter((t) => t.days && !t.days.length).map((t) => t.n),
+    days: dates.map((d, i) => (sq.length ? { d, u: map.get(d), s: sq[i % sq.length][1] } : { d, u: map.get(d) })).filter((x) => x.u.length),
+    missing: [...none, ...tracks.filter((t) => t.days && !t.days.length).map((t) => t.n)],
   };
 }
 
@@ -312,7 +324,15 @@ function replan(p, today, mode, o = {}) {
     const ds = readingDates(from, addDays(from, 366 * 12), days).filter((d) => !q.dated || !busy.has(d)); pend.forEach((d, i) => { d.d = ds[i]; });
     return q;
   }
-  if (o.matrix) { q.cfg.matrix = o.matrix; q.tracks.forEach((t) => { if (t.g) t.days = (o.matrix[t.g] || []).slice(); }); }
+  const seq0 = p.cfg.mode === 'genero' ? p.cfg.seq : null;
+  if (seq0 && mode === 'correr' && !o.days && !o.seq && !o.matrix) { // en secuencia, correr es seguir por donde iba: cada día pasa entero a la próxima fecha
+    const busy = new Set(q.days.filter(dayClosed).map((d) => d.d)), pend = q.days.filter((d) => !dayClosed(d)), S0 = buildTracks(q.cfg);
+    const from = q.dated && q.days[0].d > today ? q.days[0].d : today, ds = readingDates(from, addDays(from, 366 * 12), days).filter((d) => !q.dated || !busy.has(d));
+    pend.forEach((d, i) => { d.d = ds[i]; d.u = d.u.map((u) => (!u[4] && q.tracks[u[0]].k === 'mes' ? mes(S0[u[0]], u[0], d.d) : u)); });
+    if (q.dated) q.days.sort((a, b) => (a.d < b.d ? -1 : 1)); delete q.open; return q;
+  }
+  if (o.seq) { q.cfg.seq = o.seq; q.cfg.matrix = null; q.tracks.forEach((t) => { if (t.g) t.days = null; }); }
+  if (o.matrix) { q.cfg.seq = null; q.cfg.matrix = o.matrix; q.tracks.forEach((t) => { if (t.g) t.days = (o.matrix[t.g] || []).slice(); }); }
   const src = buildTracks({ ...q.cfg, matrix: q.cfg.matrix });
   const keep = [], pools = q.tracks.map(() => []), groups = q.tracks.map(() => []);
   for (const d of q.days) {
@@ -327,6 +347,11 @@ function replan(p, today, mode, o = {}) {
   let from = today;
   if (q.dated && q.days[0].d > today) from = q.days[0].d;
   if (o.start && o.start > from) from = o.start;
+  const first = q.days.find((d) => !dayClosed(d)), seq = q.cfg.mode === 'genero' ? q.cfg.seq : null;
+  const fg = first && first.u.map((u) => !u[4] && q.tracks[u[0]].g).find(Boolean); let off = 0;
+  if (seq && first) off = !o.seq && first.s !== undefined ? first.s : Math.max(0, seq.indexOf(fg)); // la vuelta sigue desde el género que tocaba
+  const tn = turns(seq, (g) => q.tracks.some((t, k) => t.g === g && pools[k].length), off), sAt = new Map();
+  const slots = (t, ds) => { if (seq && t.g) return tn.length ? ds.filter((d, i) => tn[i % tn.length][0] === t.g) : []; const f = fits(t); return ds.filter((d) => f.has(dow(d))); };
   const nd = new Map(); const put = (d, u) => { if (!nd.has(d)) nd.set(d, []); nd.get(d).push(...u); };
   const lastDone = (k) => { let n = 0; q.days.forEach((d) => d.u.forEach((u) => { if (u[0] === k && u[4] === 1) n++; })); return n; };
   const fits = (t) => new Set(trackDays(t, days));
@@ -334,11 +359,12 @@ function replan(p, today, mode, o = {}) {
   if (mode === 'repartir') {
     if (end <= from) end = addDays(from, 6);
     // que cada pista tenga al menos un día
-    q.tracks.forEach((t, k) => { if (pools[k].length) { const f = fits(t); let g = 0; while (!readingDates(from, end, [...f]).some((d) => !used.has(d)) && f.size && g++ < 60) end = addDays(end, 1); } });
+    q.tracks.forEach((t, k) => { if (pools[k].length && seq && t.g) { let g = 0; while (!slots(t, readingDates(from, end, allDays).filter((d) => !used.has(d))).length && g++ < 200) end = addDays(end, 1); } else if (pools[k].length) { const f = fits(t); let g = 0; while (!readingDates(from, end, [...f]).some((d) => !used.has(d)) && f.size && g++ < 60) end = addDays(end, 1); } });
     const ds = readingDates(from, end, allDays).filter((d) => !used.has(d));
+    if (tn.length) ds.forEach((d, i) => sAt.set(d, tn[i % tn.length][1]));
     q.tracks.forEach((t, k) => {
       if (t.k !== 'rep') return;
-      const f = fits(t), mine = ds.filter((d) => f.has(dow(d)));
+      const mine = slots(t, ds);
       splitUnits(mergeParts(pools[k]), mine.length, q.cfg.by, !!q.cfg.cut).forEach((us, i) => put(mine[i], us));
     });
   } else {
@@ -362,7 +388,7 @@ function replan(p, today, mode, o = {}) {
   [...nd.keys()].sort().forEach((d) => {
     const us = nd.get(d).sort((a, b) => a[0] - b[0]); if (!us.length) return;
     const ex = q.dated ? res.find((x) => x.d === d) : null;
-    if (ex) { ex.u.push(...us); ex.u.sort((a, b) => a[0] - b[0]); } else res.push({ d, u: us });
+    if (ex) { ex.u.push(...us); ex.u.sort((a, b) => a[0] - b[0]); if (sAt.has(d)) ex.s = sAt.get(d); } else res.push(sAt.has(d) ? { d, u: us, s: sAt.get(d) } : { d, u: us });
   });
   if (q.dated) res.sort((a, b) => (a.d < b.d ? -1 : 1));
   q.days = res; delete q.open;
@@ -373,14 +399,20 @@ function replan(p, today, mode, o = {}) {
 const uName = (u, ab) => { if (isFix(u)) return ab ? FIX[u[3]].txt : FIX[u[3]].long + (FIX[u[3]].star ? '*' : ''); const b = CB[u[1]], one = OFF[b + 1] - OFF[b] === 1; const bn = ab ? BOOKS[b][2] : b === 18 ? 'Salmo' : BOOKS[b][1]; return `${bn}${one && !u[2] ? '' : ' ' + CC[u[1]]}${u[2] ? `:${u[2]}${u[3] > u[2] ? '-' + u[3] : ''}` : ''}`; };
 // Para mensajes e imágenes: si son muchos pasajes, solo libro y capítulo ("Marcos 1, Lucas 3, Mateo 3")
 const shortU = (u) => { const f = FIX[u[3]]; if (f.txt.split(';').length <= 3) return f.long; const m = new Map(); f.parts.forEach((p) => { const b = CB[p[1]]; if (!m.has(b)) m.set(b, []); if (!m.get(b).includes(CC[p[1]])) m.get(b).push(CC[p[1]]); }); return [...m].map(([b, c]) => `${BOOKS[b][1]} ${c.sort((p, q) => p - q).join(', ').replace(/, (\d+)$/, ' y $1')}`).join(', '); };
-function labels(us, ab) { // junta capítulos seguidos: "Génesis 1-3"
-  const out = []; let i = 0;
+// Pasajes juntos o separados (Ajustes → Pasajes). Quien nunca eligió sigue viendo lo mismo de siempre.
+const grp = () => (typeof S !== 'undefined' && S && S.prefs.grp) || '';
+const span = (a, z) => (grp() === 'junto' ? `${a}${z === a + 1 ? ' y ' : ' al '}${z}` : `${a}-${z}`);
+const nextTo = (a, b) => !isFix(a) && !isFix(b) && !a[2] && !b[2] && b[1] === a[1] + 1 && CB[b[1]] === CB[a[1]];
+// Renglones de un día: [[0],[1,2,3]] si van juntos, [[0],[1],[2],[3]] si van separados
+function rowsOf(us) { const out = []; us.forEach((u, i) => { const l = out[out.length - 1]; if (l && grp() === 'junto' && us[i - 1][0] === u[0] && nextTo(us[i - 1], u)) l.push(i); else out.push([i]); }); return out; }
+function labels(us, ab, join) { // junta capítulos seguidos: "Génesis 1-3"
+  const out = []; let i = 0; const sep = !ab && !join && grp() === 'sep';
   while (i < us.length) {
     if (isFix(us[i])) { out.push(ab ? FIX[us[i][3]].txt : shortU(us[i])); i++; continue; }
     let j = i;
-    if (!us[i][2]) while (j + 1 < us.length && !us[j + 1][2] && us[j + 1][1] === us[j][1] + 1 && CB[us[j + 1][1]] === CB[us[i][1]]) j++;
+    if (!us[i][2] && !sep) while (j + 1 < us.length && !us[j + 1][2] && us[j + 1][1] === us[j][1] + 1 && CB[us[j + 1][1]] === CB[us[i][1]]) j++;
     const b = CB[us[i][1]];
-    if (j > i) { const all = CC[us[i][1]] === 1 && us[j][1] === OFF[b + 1] - 1 && !ab && b !== 18; out.push(all && j - i > 0 ? `${BOOKS[b][1]} 1-${CC[us[j][1]]}` : `${ab ? BOOKS[b][2] : b === 18 ? 'Salmos' : BOOKS[b][1]} ${CC[us[i][1]]}-${CC[us[j][1]]}`); }
+    if (j > i) { const all = CC[us[i][1]] === 1 && us[j][1] === OFF[b + 1] - 1 && !ab && b !== 18; out.push(all && j - i > 0 ? `${BOOKS[b][1]} ${span(1, CC[us[j][1]])}` : `${ab ? BOOKS[b][2] : b === 18 ? 'Salmos' : BOOKS[b][1]} ${ab ? `${CC[us[i][1]]}-${CC[us[j][1]]}` : span(CC[us[i][1]], CC[us[j][1]])}`); }
     else out.push(uName(us[i], ab));
     i = j + 1;
   }
